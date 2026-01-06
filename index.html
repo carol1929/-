@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="皓皓注音">
+    
+    <title>皓皓注音大冒險</title>
+    <style>
+        :root {
+            --primary-bg: #fdfdfb;
+            --accent-color: #ffb7b2;
+            --success-color: #b2e2f2;
+            --wrong-color: #ffcccb;
+            --text-color: #5f6368;
+        }
+
+        /* APP 化的 CSS 優化 */
+        * {
+            -webkit-touch-callout: none; /* 禁止長按選單 */
+            -webkit-user-select: none;   /* 禁止選取文字 */
+            user-select: none;
+            -webkit-tap-highlight-color: transparent; /* 移除點擊陰影 */
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden; /* 防止整個頁面捲動，讓它像APP */
+        }
+
+        #home-screen, #game-screen {
+            padding: env(safe-area-inset-top) 20px 20px 20px;
+            width: 100%;
+            max-width: 700px;
+            overflow-y: auto; /* 只允許容器內捲動 */
+            height: 100%;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* 手機版改為4格比較好點 */
+            gap: 12px;
+            margin-top: 20px;
+            padding-bottom: 50px;
+        }
+
+        .level-btn {
+            aspect-ratio: 1 / 1; /* 保持正方形 */
+            width: 100%;
+            border-radius: 20px;
+            border: 4px solid #fff;
+            background: #fff9c4;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            font-size: 22px;
+            font-weight: bold;
+            color: #fbc02d;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s;
+        }
+
+        .level-btn:active { transform: scale(0.9); background: #fff59d; }
+
+        #game-screen { display: none; text-align: center; }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-top: 10px;
+        }
+
+        .question-card {
+            background: white;
+            padding: 30px 20px;
+            border-radius: 35px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            border: 5px solid #f1f3f4;
+        }
+
+        .word-img { font-size: 100px; margin-bottom: 10px; }
+        .instruction { font-size: 16px; color: #aaa; margin-bottom: 15px; }
+        .options-container { display: grid; gap: 12px; }
+
+        .option-btn {
+            background: #fff;
+            border: 3px solid #e8eaed;
+            padding: 18px;
+            border-radius: 20px;
+            font-size: 26px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #3c4043;
+            touch-action: manipulation; /* 優化觸控延遲 */
+        }
+
+        .progress-bar { height: 10px; background: #eee; border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+        .progress-inner { height: 100%; background: linear-gradient(90deg, #ffb7b2, #ffdac1); width: 0%; transition: width 0.4s; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .wrong-shake { animation: shake 0.3s; background-color: var(--wrong-color) !important; }
+        .correct-pop { background-color: var(--success-color) !important; border-color: #4fc3f7 !important; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+    <div id="home-screen">
+        <h1 style="color: #ff8a80; margin-top: 20px;">🌱 皓皓注音大冒險</h1>
+        <p style="color: #999;">點選你想挑戰的關卡！</p>
+        <div class="level-grid" id="levelGrid"></div>
+    </div>
+
+    <div id="game-screen">
+        <div class="header">
+            <button onclick="goHome()" style="border:none; background:#eee; padding:10px 15px; border-radius:12px; cursor:pointer;">🏠</button>
+            <div id="level-indicator" style="font-weight:bold;">關卡</div>
+            <div id="score-text">⭐ 0/5</div>
+        </div>
+        <div class="progress-bar"><div class="progress-inner" id="progressBar"></div></div>
+        <div class="question-card" id="questionCard">
+            <div class="instruction">看圖選出正確的注音：</div>
+            <div class="word-img" id="displayEmoji"></div>
+            <div id="wordText" style="font-size: 24px; font-weight: bold; color: #555; margin-bottom: 15px;"></div>
+            <div class="options-container" id="options"></div>
+        </div>
+    </div>
+
+    <script>
+        // ... 此處承接您提供的 allLevelsData 資料 ...
+        const allLevelsData = [
+            { id: 1, name: "美味水果", items: [
+                { w: "蘋果", z: "ㄆㄧㄥˊ ㄍㄨㄛˇ", e: "🍎" }, { w: "香蕉", z: "ㄒㄧㄤ ㄐㄧㄠ", e: "🍌" }, { w: "西瓜", z: "ㄒㄧ ㄍㄨㄚ", e: "🍉" }, { w: "葡萄", z: "ㄆㄨˊ ㄊㄠ˙", e: "🍇" }, { w: "草莓", z: "ㄘㄠˇ ㄇㄟˊ", e: "🍓" }
+            ]},
+            // ... (其餘 2-20 關資料請保留) ...
+            { id: 2, name: "可愛動物", items: [ { w: "老虎", z: "ㄌㄠˇ ㄏㄨˇ", e: "🐯" }, { w: "大象", z: "ㄉㄚˋ ㄒㄧㄤˋ", e: "🐘" }, { w: "兔子", z: "ㄊㄨˋ ㄗ˙", e: "🐰" }, { w: "企鵝", z: "ㄑㄧˋ ㄜˊ", e: "🐧" }, { w: "長頸鹿", z: "ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ", e: "🦒" } ]},
+            { id: 3, name: "我的身體", items: [ { w: "眼睛", z: "ㄧㄢˇ ㄐㄧㄥ", e: "👀" }, { w: "鼻子", z: "ㄅㄧˊ ㄗ˙", e: "👃" }, { w: "嘴巴", z: "ㄗㄨㄟˇ ㄅㄚ˙", e: "👄" }, { w: "耳朵", z: "ㄦˇ ㄉㄨㄛ˙", e: "👂" }, { w: "頭髮", z: "ㄊㄡˊ ㄈㄚˇ", e: "💇" } ]},
+            { id: 4, name: "天氣變化", items: [ { w: "太陽", z: "ㄊㄞˋ ㄧㄤˊ", e: "☀️" }, { w: "下雨", z: "ㄒㄧㄚˋ ㄩˇ", e: "🌧️" }, { w: "閃電", z: "ㄕㄢˇ ㄉㄧㄢˋ", e: "⚡" }, { w: "彩虹", z: "ㄘㄞˇ ㄏㄨㄥˊ", e: "🌈" }, { w: "下雪", z: "ㄒㄧㄚˋ ㄒㄩㄝˇ", e: "❄️" } ]},
+            { id: 5, name: "繽紛色彩", items: [ { w: "紅色", z: "ㄏㄨㄥˊ ㄙㄜˋ", e: "🔴" }, { w: "藍色", z: "ㄌㄢˊ ㄙㄜˋ", e: "🔵" }, { w: "黃色", z: "ㄏㄨㄤˊ ㄙㄜˋ", e: "🟡" }, { w: "綠色", z: "ㄌㄩˋ ㄙㄜˋ", e: "🟢" }, { w: "白色", z: "ㄅㄞˊ ㄙㄜˋ", e: "⚪" } ]},
+            { id: 6, name: "交通工具", items: [ { w: "飛機", z: "ㄈㄟ ㄐㄧ", e: "✈️" }, { w: "火車", z: "ㄏㄨㄛˇ ㄔㄜ", e: "🚂" }, { w: "汽車", z: "ㄑㄧˋ ㄔㄜ", e: "🚗" }, { w: "腳踏車", z: "ㄐㄧㄠˇ ㄊㄚˋ ㄔㄜ", e: "🚲" }, { w: "輪船", z: "ㄌㄨㄣˊ ㄔㄨㄢˊ", e: "🚢" } ]},
+            { id: 7, name: "漂亮服裝", items: [ { w: "衣服", z: "ㄧ ㄈㄨˊ", e: "👕" }, { w: "褲子", z: "ㄎㄨˋ ㄗ˙", e: "👖" }, { w: "鞋子", z: "ㄒㄧㄝˊ ㄗ˙", e: "👟" }, { w: "帽子", z: "ㄇㄠˋ ㄗ˙", e: "👒" }, { w: "襪子", z: "ㄨㄚˋ ㄗ˙", e: "🧦" } ]},
+            { id: 8, name: "公園玩耍", items: [ { w: "溜滑梯", z: "ㄌㄧㄡ ㄏㄨㄚˊ ㄊㄧ", e: "🛝" }, { w: "秋千", z: "ㄑㄧㄡ ㄑㄧㄢ", e: "🎡" }, { w: "皮球", z: "ㄆㄧˊ ㄑㄧㄡˊ", e: "⚽" }, { w: "風箏", z: "ㄈㄥ ㄓㄥ", e: "🪁" }, { w: "氣球", z: "ㄑㄧˋ ㄑㄧㄡˊ", e: "🎈" } ]},
+            { id: 9, name: "居家生活", items: [ { w: "電視", z: "ㄉㄧㄢˋ ㄕˋ", e: "📺" }, { w: "電話", z: "ㄉㄧㄢˋ ㄏㄨㄚˋ", e: "📞" }, { w: "桌子", z: "ㄓㄨㄛ ㄗ˙", e: "🪑" }, { w: "椅子", z: "ㄧˇ ㄗ˙", e: "🛋️" }, { w: "床鋪", z: "ㄔㄨㄤˊ ㄆㄨˋ", e: "🛌" } ]},
+            { id: 10, name: "美味點心", items: [ { w: "雞蛋", z: "ㄐㄧ ㄉㄢˋ", e: "🥚" }, { w: "麵條", z: "ㄇㄧㄢˋ ㄊㄧㄠˊ", e: "🍜" }, { w: "牛奶", z: "ㄋㄧㄡˊ ㄋㄞˇ", e: "🥛" }, { w: "蛋糕", z: "ㄉㄢˋ ㄍㄠ", e: "🍰" }, { w: "餅乾", z: "ㄅㄧㄥˇ ㄍㄢ", e: "🍪" } ]},
+            { id: 11, name: "蔬菜派對", items: [ { w: "胡蘿蔔", z: "ㄏㄨˊ ㄌㄨㄛˊ ㄅㄛ˙", e: "🥕" }, { w: "玉米", z: "ㄩˋ ㄇㄧˇ", e: "🌽" }, { w: "地瓜", z: "ㄉㄧˋ ㄍㄨㄚ", e: "🍠" }, { w: "青椒", z: "ㄑㄧㄥ ㄐㄧㄠ", e: "🫑" }, { w: "南瓜", z: "ㄋㄢˊ ㄍㄨㄚ", e: "🎃" } ]},
+            { id: 12, name: "海洋世界", items: [ { w: "螃蟹", z: "ㄆㄤˊ ㄒㄧㄝˋ", e: "🦀" }, { w: "章魚", z: "ㄓㄤ ㄩˊ", e: "🐙" }, { w: "鯨魚", z: "ㄐㄧㄥ ㄩˊ", e: "🐳" }, { w: "烏龜", z: "ㄨ ㄍㄨㄟ", e: "🐢" }, { w: "貝殼", z: "ㄅㄟˋ ㄎㄜˊ", e: "🐚" } ]},
+            { id: 13, name: "昆蟲世界", items: [ { w: "蝴蝶", z: "ㄏㄨˊ ㄉㄧㄝˊ", e: "🦋" }, { w: "蜜蜂", z: "ㄇㄧˋ ㄈㄥ", e: "🐝" }, { w: "螞蟻", z: "ㄇㄚˇ ㄧˇ", e: "🐜" }, { w: "瓢蟲", z: "ㄆㄧㄠˊ ㄔㄨㄥˊ", e: "🐞" }, { w: "蜘蛛", z: "ㄓ ㄓㄨ", e: "🕷️" } ]},
+            { id: 14, name: "讀書寫字", items: [ { w: "鉛筆", z: "ㄑㄧㄢ ㄅㄧˇ", e: "✏️" }, { w: "剪刀", z: "ㄐㄧㄢˇ ㄉㄠ", e: "✂️" }, { w: "書本", z: "ㄕㄨ ㄅㄣˇ", e: "📖" }, { w: "書包", z: "ㄕㄨ ㄅㄠ", e: "🎒" }, { w: "直尺", z: "ㄓˊ ㄔˇ", e: "📏" } ]},
+            { id: 15, name: "我會做動作", items: [ { w: "吃飯", z: "ㄔ ㄈㄢˋ", e: "🍚" }, { w: "喝水", z: "ㄏㄜ ㄕㄨㄟˇ", e: "💧" }, { w: "睡覺", z: "ㄕㄨㄟˋ ㄐㄧㄠˋ", e: "😴" }, { w: "洗手", z: "ㄒㄧˇ ㄕㄡˇ", e: "🧼" }, { w: "跑步", z: "ㄆㄠˇ ㄅㄨˋ", e: "🏃" } ]},
+            { id: 16, name: "熱鬧地方", items: [ { w: "學校", z: "ㄒㄩㄝˊ ㄒㄧㄠˋ", e: "🏫" }, { w: "醫院", z: "ㄧ ㄩㄢˋ", e: "🏥" }, { w: "公園", z: "ㄍㄨㄥ ㄩㄢˊ", e: "🌳" }, { w: "超市", z: "ㄔㄠ ㄕˋ", e: "🛒" }, { w: "家", z: "ㄐㄧㄚ", e: "🏠" } ]},
+            { id: 17, name: "快樂玩具", items: [ { w: "禮物", z: "ㄌㄧˇ ㄨˋ", e: "🎁" }, { w: "機器人", z: "ㄐㄧ ㄑㄧˋ ㄖㄣˊ", e: "🤖" }, { w: "洋娃娃", z: "ㄧㄤˊ ㄨㄚˊ ㄨㄚ˙", e: "🪆" }, { w: "積木", z: "ㄐㄧ ㄇㄨˋ", e: "🧱" }, { w: "風車", z: "ㄈㄥ ㄔㄜ", e: "🎡" } ]},
+            { id: 18, name: "星空探索", items: [ { w: "月亮", z: "ㄩㄝˋ ㄌㄧㄤˋ", e: "🌙" }, { w: "星星", z: "ㄒㄧㄥ ㄒㄧㄥ", e: "⭐" }, { w: "地球", z: "ㄉㄧˋ ㄑㄧㄡˊ", e: "🌍" }, { w: "外星人", z: "ㄨㄞˋ ㄒㄧㄥ ㄖㄣˊ", e: "👽" }, { w: "火箭", z: "ㄏㄨㄛˇ ㄐㄧㄢˋ", e: "🚀" } ]},
+            { id: 19, name: "各行各業", items: [ { w: "老師", z: "ㄌㄠˇ ㄕ", e: "👩‍🏫" }, { w: "醫生", z: "ㄧ ㄕㄥ", e: "👨‍⚕️" }, { w: "警察", z: "ㄐㄧㄥˇ ㄔㄚˊ", e: "👮" }, { w: "廚師", z: "ㄔㄨˊ ㄕ", e: "👨‍🍳" }, { w: "司機", z: "ㄙ ㄐㄧ", e: "🧑‍✈️" } ]},
+            { id: 20, name: "開心運動", items: [ { w: "游泳", z: "ㄧㄡˊ ㄩㄥˇ", e: "🏊" }, { w: "跳繩", z: "ㄊㄧㄠˋ ㄕㄥˊ", e: "🪢" }, { w: "踢球", z: "ㄊㄧ ㄑㄧㄡˊ", e: "⚽" }, { w: "打鼓", z: "ㄉㄚˇ ㄍㄨˇ", e: "🥁" }, { w: "唱歌", z: "ㄔㄤˋ ㄍㄜ", e: "🎤" } ]}
+        ];
+
+        let curLvl = 0, curQ = 0;
+
+        function initMap() {
+            const grid = document.getElementById('levelGrid');
+            grid.innerHTML = '';
+            for (let i = 1; i <= 20; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'level-btn';
+                btn.innerText = i;
+                btn.onclick = () => startLevel(i - 1);
+                grid.appendChild(btn);
+            }
+        }
+
+        function startLevel(idx) {
+            curLvl = idx; curQ = 0;
+            document.getElementById('home-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const level = allLevelsData[curLvl], q = level.items[curQ];
+            document.getElementById('level-indicator').innerText = `${level.name}`;
+            document.getElementById('displayEmoji').innerText = q.e;
+            document.getElementById('wordText').innerText = q.w;
+            document.getElementById('score-text').innerText = `⭐ ${curQ}/5`;
+            document.getElementById('progressBar').style.width = `${(curQ / 5) * 100}%`;
+
+            const container = document.getElementById('options');
+            container.innerHTML = '';
+
+            let distractors = [];
+            while(distractors.length < 2) {
+                let rL = Math.floor(Math.random()*20), rI = Math.floor(Math.random()*5);
+                let cand = allLevelsData[rL].items[rI].z;
+                if(cand !== q.z && !distractors.includes(cand)) distractors.push(cand);
+            }
+
+            [q.z, ...distractors].sort(() => Math.random()-0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt;
+                btn.onclick = (e) => {
+                    if(opt === q.z) {
+                        e.target.classList.add('correct-pop');
+                        if (navigator.vibrate) navigator.vibrate(50); // 答對微震動
+                        curQ++;
+                        setTimeout(() => curQ < 5 ? loadQuestion() : goHome(), 600);
+                    } else {
+                        e.target.classList.add('wrong-shake');
+                        document.getElementById('questionCard').classList.add('wrong-shake');
+                        if (navigator.vibrate) navigator.vibrate([100, 50, 100]); // 答錯強震動
+                        setTimeout(() => {
+                            e.target.classList.remove('wrong-shake');
+                            document.getElementById('questionCard').classList.remove('wrong-shake');
+                        }, 400);
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function goHome() {
+            document.getElementById('home-screen').style.display = 'block';
+            document.getElementById('game-screen').style.display = 'none';
+        }
+
+        initMap();
+    </script>
+</body>
+</html>
